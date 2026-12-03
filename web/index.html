@@ -176,6 +176,16 @@ input:focus,select:focus{border-color:#fff;background:rgba(255,255,255,.16)}
 .toast svg *{fill:none;stroke:var(--accent);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
 #count,#vCount,#upCount{font-variant-numeric:tabular-nums;display:inline-block;min-width:3.2em}
 @media (prefers-reduced-motion:reduce){.tog .sw,.tog .sw i{transition:none}}
+
+#expPanel .eh{font-size:12px;color:var(--muted);margin:10px 0 6px}
+#expPanel .tog{margin:6px 0}
+.expmon{display:flex;flex-wrap:wrap;gap:6px}
+.expmon .btn{font-size:12px;padding:4px 10px;opacity:.55}
+.expmon .btn.on{opacity:1;background:var(--glass-strong);border-color:var(--accent)}
+.expbg{display:flex;align-items:center;gap:10px}
+.expbg .pv{width:84px;height:54px;border-radius:12px;background:var(--glass) center/cover no-repeat;border:1px solid var(--line);flex:none}
+.expbg #expPvT{font-size:11px;color:var(--muted)}
+.expopt[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -192,7 +202,7 @@ input:focus,select:focus{border-color:#fff;background:rgba(255,255,255,.16)}
     <div class="dow"><div>MON</div><div>TUE</div><div>WED</div><div>THU</div><div>FRI</div><div>SAT</div><div>SUN</div></div>
     <div class="grid" id="grid"></div>
     <div class="detail" id="detail"></div>
-    <div class="legend"><label class="tog" style="font-size:12px"><input type="checkbox" id="hideEnded"> 隐藏已完结的</label><span>已确认的更新日</span><span class="e">按规律推算，尚待官方确认</span><span class="p">⚡ 付费超前点播</span><span class="v">重看的日子</span><span class="t">格子里的时间是巴黎时间，点开某天可以看北京时间</span></div>
+    <div class="legend"><label class="tog" style="font-size:12px"><input type="checkbox" id="hideEnded"> 隐藏已完结和不追了的</label><span>已确认的更新日</span><span class="e">按规律推算，尚待官方确认</span><span class="p">⚡ 付费超前点播</span><span class="v">重看的日子</span><span class="t">格子里的时间是巴黎时间，点开某天可以看北京时间</span></div>
   </section>
 
   <aside class="side">
@@ -250,6 +260,23 @@ input:focus,select:focus{border-color:#fff;background:rgba(255,255,255,.16)}
       <h2>数据备份 <small>以防数据丢了</small></h2>
       <div class="acts"><button class="btn" id="bkDown">导出备份文件</button><button class="btn" id="bkCopy">复制备份内容</button></div>
       <p class="hint" id="bkHint">包含在追列表、看过记录和待播剧。建议每个月导出一次，存到电脑或网盘里。</p>
+    </section>
+    <section class="glass panel" id="expPanel">
+      <h2>导出纪念页 <small>样子和现在的页面一样</small></h2>
+      <div class="acts"><button class="btn" id="expOpen" type="button">选择内容并导出</button></div>
+      <div class="expopt" id="expOpt" hidden>
+        <div class="eh">月份</div>
+        <div class="expmon" id="expMonths"></div>
+        <div class="eh">内容</div>
+        <label class="tog"><input type="checkbox" id="expCal" checked> 月历</label>
+        <label class="tog"><input type="checkbox" id="expList" checked> 在追列表</label>
+        <label class="tog"><input type="checkbox" id="expViews" checked> 看过</label>
+        <label class="tog"><input type="checkbox" id="expOld" checked> 包含已完结和不追了的</label>
+        <div class="eh">背景</div>
+        <div class="expbg"><div class="pv" id="expPv"></div><button class="btn" id="expRe" type="button">换一张</button><span id="expPvT"></span></div>
+        <div class="acts" style="margin-top:12px"><button class="btn" id="expDl" type="button">下载网页文件</button><button class="btn" id="expPrint" type="button">打印 / 存为 PDF</button></div>
+        <p class="hint" id="expHint">每次打开都会随机选一张背景。网页文件可以在任何浏览器里打开，想要 PDF 就在浏览器里按打印，选择“另存为 PDF”，并勾上“背景图形”。</p>
+      </div>
     </section>
   </aside>
 </div>
@@ -316,7 +343,7 @@ input:focus,select:focus{border-color:#fff;background:rgba(255,255,255,.16)}
   }
   function byDate(){
     var m={};
-    state.shows.forEach(function(s){if(s.status==="dropped"||(state.hideEnded&&s.status==="ended"))return;(s.releases||[]).forEach(function(r){(m[r.d]=m[r.d]||[]).push({s:s,r:r})})});
+    state.shows.forEach(function(s){if(state.hideEnded&&(s.status==="ended"||s.status==="dropped"))return;var dr=s.status==="dropped";(s.releases||[]).forEach(function(r){if(dr&&(r.d>todayKey||r.est))return;(m[r.d]=m[r.d]||[]).push({s:s,r:r})})});
     Object.keys(m).forEach(function(k){m[k].sort(function(a,b){var ta=a.r.time||"99:99",tb=b.r.time||"99:99";if(ta!==tb)return ta<tb?-1:1;return (a.s.order||0)-(b.s.order||0)})});
     return m;
   }
@@ -566,7 +593,7 @@ input:focus,select:focus{border-color:#fff;background:rgba(255,255,255,.16)}
     var oldCards=[];
     ordered.forEach(function(s){
       var st=s.status||"pending", nx=nextRelease(s);
-      var nextTxt=st==="dropped"?"已搁置，不再提醒，也不在日历上显示":st==="ended"?"已收官，不再有更新":(nx?"下次："+cn(nx.d)+(nx.time?" 北京 "+nx.time:"")+(nx.t?" · "+nx.t:"")+(nx.est?"（推算）":""):(st==="pending"?"更新时间还没查到":"暂无排期"));
+      var nextTxt=st==="dropped"?"已搁置，不再提醒，日历上只保留已经更新过的日子":st==="ended"?"已收官，不再有更新":(nx?"下次："+cn(nx.d)+(nx.time?" 北京 "+nx.time:"")+(nx.t?" · "+nx.t:"")+(nx.est?"（推算）":""):(st==="pending"?"更新时间还没查到":"暂无排期"));
       var links=(s.sources||[]).filter(function(x){return /^https:\/\//.test(x.url)}).slice(0,3).map(function(x){return h("a",{href:x.url,target:"_blank",rel:"noopener"},x.name||"来源")});
       var card=h("div",{class:"card"+(state.sel===s.id?" sel":"")+(st==="dropped"?" dropped":""),style:"--c:"+(s.color||"#888"),onclick:function(){state.sel=(state.sel===s.id?null:s.id);renderAll()}},
         h("div",{class:"top"},h("h3",{},s.title),h("span",{class:"tag"},s.platform||"—"),h("span",{class:"tag s-"+st},STATUS[st]||st),
@@ -611,7 +638,7 @@ input:focus,select:focus{border-color:#fff;background:rgba(255,255,255,.16)}
   }
   function renderToday(){
     var box=$("todayBox"); if(!box)return; box.textContent="";
-    var list=(byDate()[todayKey]||[]).filter(function(it){return it.s.status!=="ended"||true});
+    var list=(byDate()[todayKey]||[]).filter(function(it){return it.s.status!=="dropped"});
     if(!list.length){
       var n=null;state.shows.forEach(function(s){if(s.status==="dropped")return;var r=nextRelease(s);if(r&&(!n||r.d<n.r.d))n={s:s,r:r}});
       box.append(h("div",{},h("b",{},"今天没有更新"),n?"，下一部："+cn(n.r.d)+" 《"+n.s.title+"》"+(n.r.time?" "+tmTxt(n.r):""):""));return;
@@ -769,6 +796,144 @@ input:focus,select:focus{border-color:#fff;background:rgba(255,255,255,.16)}
   });
   $("upOn").addEventListener("change",function(){var v=$("upOn").checked;safe(function(){return setColl.doc("discover").set({enabled:v,requested:!!disc.requested})},v?"已开启，Claude 每周会检索待播剧":"已关闭")});
   $("upNow").addEventListener("click",function(){safe(function(){return setColl.doc("discover").set({enabled:!!disc.enabled,requested:true})},"已请求检索，Claude 下次处理时会更新这里")});
+
+
+  /* ---------- export keepsake page ---------- */
+  var exp={pick:-1,months:{},open:false};
+  function expShows(){
+    var old=$("expOld").checked;
+    return state.shows.filter(function(s){return old||(s.status!=="ended"&&s.status!=="dropped")});
+  }
+  function expMonthList(){
+    var set={};
+    expShows().forEach(function(s){(s.releases||[]).forEach(function(r){
+      if(s.status==="dropped"&&(r.d>todayKey||r.est))return;
+      set[r.d.slice(0,7)]=1;
+    })});
+    if($("expViews").checked)views.forEach(function(v){var a=vFirst(v).slice(0,7),b=vLast(v).slice(0,7);if(a)set[a]=1;if(b)set[b]=1});
+    return Object.keys(set).sort();
+  }
+  function expRenderMonths(){
+    var box=$("expMonths");box.textContent="";var ms=expMonthList();
+    Object.keys(exp.months).forEach(function(k){if(ms.indexOf(k)<0)delete exp.months[k]});
+    ms.forEach(function(k){if(!(k in exp.months))exp.months[k]=true});
+    if(!ms.length){box.append(h("span",{style:"font-size:12px;color:var(--muted)"},"还没有可以导出的日期"));return}
+    ms.forEach(function(k){
+      box.append(h("button",{type:"button",class:"btn"+(exp.months[k]?" on":""),onclick:function(){exp.months[k]=!exp.months[k];expRenderMonths()}},k.slice(0,4)+"年"+Number(k.slice(5))+"月"));
+    });
+  }
+  function expSrc(it){
+    if(it.src)return Promise.resolve(it.src);
+    return wp.d.fs.readFile(FOLDER+"/"+it.file,"base64").then(function(b64){
+      var ext=it.file.split(".").pop().toLowerCase();return "data:"+MIME[ext]+";base64,"+b64;
+    });
+  }
+  async function expPickBg(again){
+    var n=wp.list.length;if(!n){$("expPvT").textContent="";return}
+    var i=Math.floor(Math.random()*n);
+    if(again&&n>1){while(i===exp.pick)i=Math.floor(Math.random()*n)}
+    exp.pick=i;
+    try{
+      var src=await expSrc(wp.list[i]);
+      $("expPv").style.backgroundImage="url('"+src+"')";
+      $("expPvT").textContent="第 "+(i+1)+" / "+n+" 张";
+    }catch(e){$("expPvT").textContent="这张读不出来，点“换一张”"}
+  }
+  function expToData(src){
+    return loadImg(src).then(function(im){
+      var k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement("canvas");
+      c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+      c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+      return {url:c.toDataURL("image/jpeg",0.82),img:im};
+    });
+  }
+  function expTheme(img){
+    var c=document.createElement("canvas");c.width=48;c.height=32;
+    var x=c.getContext("2d",{willReadFrequently:true});x.drawImage(img,0,0,48,32);
+    var px=x.getImageData(0,0,48,32).data,R=0,G=0,B=0,W=0,L=0,N=0;
+    for(var i=0;i<px.length;i+=4){
+      var r=px[i],g=px[i+1],b=px[i+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b),sat=(mx-mn)/255;
+      var w=0.05+sat*sat;R+=r*w;G+=g*w;B+=b*w;W+=w;L+=(0.299*r+0.587*g+0.114*b)/255;N++;
+    }
+    var hs=rgb2hsl(R/W,G/W,B/W),lum=L/N;
+    var tint=hsl2rgb(hs[0],Math.min(.6,Math.max(.3,hs[1])),.42);
+    var acc=hsl2rgb(hs[0],Math.min(.85,Math.max(.5,hs[1])),.84);
+    var dark=hsl2rgb(hs[0],Math.min(.5,hs[1]),.1);
+    var a1=(0.18+0.22*lum).toFixed(2),a2=(0.3+0.24*lum).toFixed(2);
+    return ":root{--glass:rgba("+tint.join(",")+",.15);--glass-strong:rgba("+tint.join(",")+",.26);--accent:rgb("+acc.join(",")+");--veil-top:rgba("+dark.join(",")+","+a1+");--veil-bot:rgba("+dark.join(",")+","+a2+")}body{background:rgb("+dark.join(",")+")}";
+  }
+  function expStrip(root){
+    Array.prototype.forEach.call(root.querySelectorAll("button,.acts,#todayBox,.today,.detail,#vFil,#pFil,.vfil,.pfil,label.tog,input,textarea,.prog"),function(e){e.remove()});
+    Array.prototype.forEach.call(root.querySelectorAll("[id]"),function(e){e.removeAttribute("id")});
+    return root;
+  }
+  async function expBuild(){
+    var ms=Object.keys(exp.months).filter(function(k){return exp.months[k]}).sort();
+    var wantCal=$("expCal").checked,wantList=$("expList").checked,wantViews=$("expViews").checked;
+    if(!(wantCal&&ms.length)&&!wantList&&!wantViews){toast("请至少选一项内容");return null}
+    if(wp.list.length===0){toast("还没有背景图");return null}
+    if(exp.pick<0)await expPickBg(false);
+    var d=await expToData(await expSrc(wp.list[exp.pick]));
+    var sv={view:state.view,day:state.day,sel:state.sel,hide:state.hideEnded,plat:state.platF,old:state.showOld};
+    var old=$("expOld").checked,parts=[];
+    try{
+      state.day=null;state.sel=null;state.hideEnded=!old;state.platF="全部";state.showOld=old;
+      if(wantCal)ms.forEach(function(k){
+        state.view={y:Number(k.slice(0,4)),m:Number(k.slice(5))-1};renderCal();
+        var sec=expStrip(document.querySelector("section.cal").cloneNode(true));sec.classList.add("expmonth");
+        parts.push(sec.outerHTML);
+      });
+      if(wantList){
+        renderList();
+        var ls=expStrip($("list").closest("section").cloneNode(true));
+        if(!old)Array.prototype.forEach.call(ls.querySelectorAll(".card.dropped"),function(e){e.remove()});
+        var sm=ls.querySelector("h2 small");if(sm){var cn=ls.querySelectorAll(".card").length;sm.textContent=cn?cn+" 部":""}
+        parts.push(ls.outerHTML);
+      }
+      if(wantViews){
+        renderViews();
+        var vs=expStrip($("vList").closest("section").cloneNode(true));
+        Array.prototype.forEach.call(vs.querySelectorAll(".ops"),function(e){if(!e.querySelector("span"))e.remove()});
+        parts.push(vs.outerHTML);
+      }
+    }finally{
+      state.view=sv.view;state.day=sv.day;state.sel=sv.sel;state.hideEnded=sv.hide;state.platF=sv.plat;state.showOld=sv.old;renderAll();
+    }
+    var css=Array.prototype.map.call(document.querySelectorAll("style"),function(e){return e.textContent}).join("\n");
+    var extra=expTheme(d.img)+'.app{display:block}.app>section,.app>.side{margin-bottom:20px}.side{display:block}.side>section{margin-bottom:16px}.cell{cursor:default}'+
+      '@media print{@page{size:A4 landscape;margin:8mm}html,body{height:auto}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}.app{padding:0;zoom:.78}.expmonth{break-after:page;break-inside:avoid}.glass{break-inside:avoid;background:var(--glass-strong);-webkit-backdrop-filter:none;backdrop-filter:none}.veil{background:linear-gradient(180deg,var(--veil-bot),var(--veil-bot))}}';
+    var title="追剧日历 "+todayKey;
+    return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><style>'+css+'\n'+extra+'</style></head><body>'+
+      '<div class="bg on" style="background-image:url(\''+d.url+'\')"></div><div class="veil"></div><div class="app">'+parts.join("\n")+'</div></body></html>';
+  }
+  $("expOpen").addEventListener("click",function(){
+    exp.open=!exp.open;$("expOpt").hidden=!exp.open;
+    if(exp.open){expRenderMonths();if(exp.pick<0)expPickBg(false);
+      var o=$("expOpt");try{o.animate([{opacity:0,transform:"translateY(10px)"},{opacity:1,transform:"translateY(0)"}],{duration:280,easing:"cubic-bezier(0.22,1,0.36,1)"})}catch(e){}}
+  });
+  ["expOld","expViews"].forEach(function(id){$(id).addEventListener("change",expRenderMonths)});
+  $("expRe").addEventListener("click",function(){expPickBg(true)});
+  $("expDl").addEventListener("click",async function(){
+    try{
+      var html=await expBuild();if(!html)return;
+      var dl=await claude.use("downloads");
+      if(!dl){toast("这里不能直接下载");return}
+      await dl.save({filename:"追剧纪念页-"+todayKey+".html",data:html});
+      toast("已导出，用浏览器打开就能看");
+    }catch(e){toast("没有导出："+((e&&e.message)||"请稍后再试"))}
+  });
+  $("expPrint").addEventListener("click",async function(){
+    try{
+      var html=await expBuild();if(!html)return;
+      var f=document.createElement("iframe");f.style.cssText="position:fixed;left:-9999px;top:0;width:1200px;height:800px;border:0";
+      document.body.appendChild(f);
+      f.onload=function(){setTimeout(function(){
+        try{f.contentWindow.focus();f.contentWindow.print()}catch(e){toast("这里不能直接打印，请先下载网页文件，再在浏览器里打印")}
+        setTimeout(function(){f.remove()},60000);
+      },500)};
+      f.srcdoc=html;
+    }catch(e){toast("没有打开打印："+((e&&e.message)||"请稍后再试"))}
+  });
 
   /* ---------- micro-interactions ---------- */
   var MI=(function(){

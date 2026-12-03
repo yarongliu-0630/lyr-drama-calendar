@@ -39,7 +39,7 @@
   window.claude={use:function(name){
     if(name==="db")return Promise.resolve({collection:collection});
     if(name==="downloads")return Promise.resolve({save:function(o){
-      var b=new Blob([o.data],{type:"application/json"}),a=document.createElement("a");
+      var b=new Blob([o.data],{type:/\.html$/.test(o.filename||"")?"text/html":"application/json"}),a=document.createElement("a");
       a.href=URL.createObjectURL(b);a.download=o.filename||"backup.json";document.body.appendChild(a);a.click();
       setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500);return Promise.resolve()}});
     if(name==="assets")return Promise.resolve({upload:function(blob){return new Promise(function(res,rej){
